@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ko" data-ready="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1c1409">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>포메라니안 터치 놀이 🐶</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#120c06}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;position:fixed;inset:0;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 760px at 50% 28%,#3d2b15 0%,#22170b 48%,#0d0904 100%)}
+#frame{position:relative;flex:0 0 auto;width:100%;height:100vh;height:100dvh;overflow:hidden;background:#e6d6b8}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;background:#e6d6b8}
+@media (min-width:700px) and (min-aspect-ratio:1/1){
+  #app{padding:18px}
+  #frame{width:calc(min(94vh,900px) * 0.5625);width:calc(min(94dvh,900px) * 0.5625);height:min(94vh,900px);height:min(94dvh,900px);border-radius:30px;box-shadow:0 34px 90px rgba(0,0,0,.72),0 0 0 1px rgba(255,214,120,.22),0 0 140px rgba(255,166,52,.14)}
+  #stage{border-radius:30px}
+}
+
+/* ---------- 8 state images ---------- */
+.world{position:absolute;inset:0;z-index:1;transform-origin:50% 50%;will-change:transform}
+.shots{position:absolute;inset:0}
+.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .13s ease;pointer-events:none;-webkit-user-drag:none;user-select:none;will-change:opacity}
+.shot.on{opacity:1}
+
+/* ---------- FX layer ---------- */
+.fx{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.heart{position:absolute;line-height:1;font-size:24px;opacity:0;animation:floatUp 1.2s cubic-bezier(.2,.7,.3,1) forwards;filter:drop-shadow(0 2px 4px rgba(255,60,120,.35));will-change:transform,opacity}
+@keyframes floatUp{
+  0%{transform:translate(-50%,0) scale(.3) rotate(0deg);opacity:0}
+  12%{opacity:1}
+  30%{transform:translate(calc(-50% + var(--dx1,0px)),-34px) scale(1.2) rotate(var(--r,0deg))}
+  100%{transform:translate(calc(-50% + var(--dx,0px)),-150px) scale(.85) rotate(var(--r2,20deg));opacity:0}
+}
+.spark{position:absolute;width:9px;height:9px;border-radius:50%;background:#b6ffc4;box-shadow:0 0 10px 2px #46ff7d;opacity:0;animation:sparkFly .75s ease-out forwards;will-change:transform,opacity}
+@keyframes sparkFly{0%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scale(.2);opacity:0}}
+
+.flash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 42%,rgba(240,255,243,.9) 0%,rgba(110,250,145,.72) 22%,rgba(28,185,80,.42) 50%,rgba(0,70,25,0) 80%)}
+.hulk-burst{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none;opacity:0;padding-top:14%}
+.boom{font-size:clamp(64px,22vw,112px);font-weight:900;color:#fff45c;-webkit-text-stroke:5px #0f4a20;paint-order:stroke fill;letter-spacing:-.04em;line-height:1;text-shadow:0 0 26px rgba(120,255,150,.95),0 10px 0 rgba(10,46,21,.85),0 16px 30px rgba(0,0,0,.55);display:inline-block;white-space:nowrap}
+.boom-ico{font-size:clamp(30px,9vw,46px);display:inline-block;line-height:1}
+.happy-bubble{position:absolute;left:50%;top:15.5%;z-index:7;padding:10px 20px;border-radius:24px;background:#fffdf7;color:#8a4410;font-weight:900;font-size:22px;letter-spacing:-.02em;white-space:nowrap;box-shadow:0 10px 24px rgba(70,30,0,.22);pointer-events:none;opacity:0;transform:translate(-50%,10px) scale(.5);transition:opacity .18s ease,transform .28s cubic-bezier(.18,1.6,.4,1)}
+.happy-bubble::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-10px;width:0;height:0;border:11px solid transparent;border-top-color:#fffdf7;border-bottom:0}
+.angry-mark{position:absolute;left:60%;top:22%;z-index:7;font-size:36px;line-height:1;opacity:0;transform:scale(.3);pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+
+/* ---------- state animations ---------- */
+#stage[data-state="happy"] .world{animation:happySway .55s ease-in-out infinite alternate}
+@keyframes happySway{from{transform:scale(1.004) rotate(-.25deg)}to{transform:scale(1.012) rotate(.25deg)}}
+#stage[data-state="happy"] .happy-bubble{opacity:1;transform:translate(-50%,0) scale(1) rotate(-3deg)}
+#stage[data-state="angry"] .world{animation:tremble .085s linear infinite}
+@keyframes tremble{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-2.5px,1px) rotate(-.3deg)}50%{transform:translate(2px,-1.5px) rotate(.25deg)}75%{transform:translate(-1.5px,-.5px) rotate(-.15deg)}100%{transform:translate(0,0) rotate(0)}}
+#stage[data-state="angry"] .angry-mark{opacity:1;animation:markPulse .28s ease-in-out infinite alternate}
+@keyframes markPulse{from{transform:scale(.9) rotate(-6deg)}to{transform:scale(1.18) rotate(8deg)}}
+#stage[data-state="hulk"] .world{animation:quake .7s linear both,rumble .16s linear .7s infinite}
+@keyframes quake{
+  0%{transform:translate(0,0) rotate(0deg) scale(1)}
+  8%{transform:translate(-16px,8px) rotate(-1.4deg) scale(1.02)}
+  16%{transform:translate(15px,-9px) rotate(1.3deg) scale(1.02)}
+  26%{transform:translate(-13px,-6px) rotate(-1deg) scale(1.02)}
+  36%{transform:translate(12px,8px) rotate(.9deg) scale(1.015)}
+  48%{transform:translate(-9px,4px) rotate(-.6deg) scale(1.01)}
+  60%{transform:translate(7px,-5px) rotate(.5deg) scale(1.01)}
+  74%{transform:translate(-4px,2px) rotate(-.3deg) scale(1.005)}
+  88%{transform:translate(2px,-1px) rotate(.15deg) scale(1)}
+  100%{transform:translate(0,0) rotate(0deg) scale(1)}
+}
+@keyframes rumble{0%{transform:translate(0,0)}25%{transform:translate(-1.6px,1px)}50%{transform:translate(1.4px,-1.2px)}75%{transform:translate(-1px,-.6px)}100%{transform:translate(0,0)}}
+#stage[data-state="hulk"] .flash{animation:flashOut .55s ease-out both}
+@keyframes flashOut{0%{opacity:0}9%{opacity:.86}24%{opacity:.6}55%{opacity:.22}100%{opacity:0}}
+#stage[data-state="hulk"] .hulk-burst{opacity:1;animation:burstFade 1.6s ease-out both}
+#stage[data-state="hulk"] .boom{animation:boomIn .5s cubic-bezier(.16,1.6,.36,1) both}
+#stage[data-state="hulk"] .boom-ico.l{animation:icoL .5s cubic-bezier(.16,1.6,.36,1) both}
+#stage[data-state="hulk"] .boom-ico.r{animation:icoR .5s cubic-bezier(.16,1.6,.36,1) both}
+@keyframes boomIn{0%{transform:scale(.2) rotate(-18deg)}55%{transform:scale(1.25) rotate(-9deg)}100%{transform:scale(1) rotate(-7deg)}}
+@keyframes icoL{0%{transform:scale(.1) rotate(0)}100%{transform:scale(1) rotate(-14deg)}}
+@keyframes icoR{0%{transform:scale(.1) rotate(0)}100%{transform:scale(1) rotate(14deg)}}
+@keyframes burstFade{0%{opacity:0}6%{opacity:1}78%{opacity:1}100%{opacity:0}}
+
+/* ---------- HUD ---------- */
+.hud{position:absolute;left:0;right:0;z-index:30;pointer-events:none;display:flex}
+.hud.top{top:0;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 0}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:rgba(24,16,8,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.toggles{display:flex;gap:7px}
+.tgl{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.24);background:rgba(24,16,8,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;transition:transform .12s ease,background .2s,opacity .2s;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.tgl:hover{background:rgba(40,28,14,.72)}
+.tgl:active{transform:scale(.9)}
+.tgl[aria-pressed="false"]{opacity:.5;filter:grayscale(.8)}
+.hud.bottom{bottom:0;flex-direction:column;align-items:center;gap:8px;padding:0 8px calc(10px + env(safe-area-inset-bottom))}
+.dock{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px;border-radius:999px;background:rgba(20,13,6,.56);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 26px rgba(0,0,0,.28)}
+.qbtn{appearance:none;-webkit-appearance:none;border:0;background:rgba(255,255,255,.13);color:#fff;height:40px;min-width:38px;padding:0 9px;border-radius:999px;font-size:13px;font-weight:800;font-family:inherit;letter-spacing:-.02em;display:inline-flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;white-space:nowrap;transition:transform .1s ease,background .15s ease}
+.qbtn:hover{background:rgba(255,255,255,.24)}
+.qbtn:active{transform:scale(.9);background:rgba(255,255,255,.34)}
+.qbtn.arrow{font-size:17px;padding:0;width:36px;min-width:36px}
+.qbtn.special{padding:0 8px}
+.qbtn.hulk{background:rgba(46,190,96,.4)}
+.qbtn.hulk:hover{background:rgba(46,190,96,.55)}
+.hint{font-size:11px;line-height:1.2;color:rgba(255,248,235,.88);text-shadow:0 1px 3px rgba(0,0,0,.6);letter-spacing:.01em;pointer-events:none;white-space:nowrap;text-align:center}
+@media (max-width:380px){
+  .badge{font-size:12px;padding:7px 10px}
+  .dock{gap:3px;padding:5px}
+  .qbtn{height:38px;padding:0 8px;font-size:12.5px;min-width:36px}
+  .qbtn.arrow{width:34px;min-width:34px}
+}
+
+/* ---------- Duck cursor ---------- */
+.duck{position:absolute;left:0;top:0;width:60px;height:60px;z-index:25;pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% - 8px));transition:opacity .12s ease;filter:drop-shadow(0 5px 6px rgba(0,0,0,.38));will-change:left,top,opacity}
+.duck.on{opacity:1}
+.duck-inner{width:100%;height:100%;transform-origin:50% 85%;animation:bob .55s ease-in-out infinite alternate}
+.duck.flip .duck-inner{animation:bobFlip .55s ease-in-out infinite alternate}
+.duck.down .duck-inner{animation:none;transform:scale(1.14,.92) rotate(-3deg)}
+.duck.flip.down .duck-inner{animation:none;transform:scaleX(-1) scale(1.14,.92) rotate(-3deg)}
+.duck.pop .duck-inner{animation:duckPop .42s cubic-bezier(.18,1.5,.4,1) both}
+.duck.flip.pop .duck-inner{animation:duckPopFlip .42s cubic-bezier(.18,1.5,.4,1) both}
+@keyframes bob{from{transform:translateY(2px) rotate(-5deg)}to{transform:translateY(-3px) rotate(4deg)}}
+@keyframes bobFlip{from{transform:scaleX(-1) translateY(2px) rotate(-5deg)}to{transform:scaleX(-1) translateY(-3px) rotate(4deg)}}
+@keyframes duckPop{0%{transform:scale(.3) rotate(-20deg);opacity:0}70%{transform:scale(1.16) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes duckPopFlip{0%{transform:scaleX(-1) scale(.3) rotate(-20deg);opacity:0}70%{transform:scaleX(-1) scale(1.16) rotate(4deg);opacity:1}100%{transform:scaleX(-1) scale(1) rotate(0);opacity:1}}
+
+/* ---------- Loader ---------- */
+.loader{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 45%,#f8ebd0,#e5cea2);color:#6b4517;font-weight:800;font-size:15px;transition:opacity .35s ease,visibility .35s ease}
+.loader .paw{font-size:46px;animation:pawPulse .65s ease-in-out infinite alternate}
+@keyframes pawPulse{from{transform:scale(.92) rotate(-8deg)}to{transform:scale(1.08) rotate(6deg)}}
+html[data-ready="1"] .loader{opacity:0;visibility:hidden}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0;pointer-events:none}
+
+@media (prefers-reduced-motion:reduce){
+  #stage[data-state="hulk"] .world{animation:flashOnly .7s linear both}
+  @keyframes flashOnly{0%,100%{transform:translate(0,0)}}
+  #stage[data-state="angry"] .world{animation:none}
+  .shot{transition:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="frame">
+    <div id="stage" data-state="center" data-duck="off" aria-label="포메라니안 터치 놀이">
+      <div class="world" id="world">
+        <div class="shots" id="shots">
+          <img class="shot on" data-id="center" src="assets/01_center.webp" alt="정면을 바라보는 포메라니안" draggable="false">
+          <img class="shot" data-id="left" src="assets/02_left.webp" alt="왼쪽을 보는 포메라니안" draggable="false">
+          <img class="shot" data-id="right" src="assets/03_right.webp" alt="오른쪽을 보는 포메라니안" draggable="false">
+          <img class="shot" data-id="up" src="assets/04_up.webp" alt="위쪽을 보는 포메라니안" draggable="false">
+          <img class="shot" data-id="down" src="assets/05_down.webp" alt="아래쪽을 보는 포메라니안" draggable="false">
+          <img class="shot" data-id="happy" src="assets/06_pet_happy.webp" alt="헤헤 웃는 행복한 포메라니안" draggable="false">
+          <img class="shot" data-id="angry" src="assets/07_angry.webp" alt="정색한 포메라니안" draggable="false">
+          <img class="shot" data-id="hulk" src="assets/08_hulk.webp" alt="초록 헐크로 변한 포메라니안" draggable="false">
+        </div>
+        <div class="fx" id="fx" aria-hidden="true"></div>
+        <div class="flash" aria-hidden="true"></div>
+        <div class="happy-bubble" aria-hidden="true">헤헤~ 💕</div>
+        <div class="angry-mark" aria-hidden="true">💢</div>
+        <div class="hulk-burst" aria-hidden="true">
+          <span class="boom-ico l">💥</span>
+          <span class="boom">쾅!</span>
+          <span class="boom-ico r">💥</span>
+        </div>
+      </div>
+
+      <header class="hud top">
+        <div class="badge" data-ui>포메라니안 터치 놀이 🐶</div>
+        <div class="toggles">
+          <button class="tgl" id="soundBtn" type="button" data-ui data-act="sound" aria-pressed="true" aria-label="소리 끄기" title="소리 켜기/끄기">🔊</button>
+          <button class="tgl" id="vibBtn" type="button" data-ui data-act="vib" aria-pressed="true" aria-label="진동 끄기" title="진동 켜기/끄기">📳</button>
+        </div>
+      </header>
+
+      <div class="duck" id="duck" aria-hidden="true">
+        <div class="duck-inner">
+          <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="duckGrad" cx="35%" cy="28%" r="82%">
+                <stop offset="0" stop-color="#FFF7AE"/>
+                <stop offset=".55" stop-color="#FFD43B"/>
+                <stop offset="1" stop-color="#F5A623"/>
+              </radialGradient>
+            </defs>
+            <path d="M49 37 Q61 33 58 46 Q54 42 47 43 Z" fill="#FFD43B" stroke="#E08A00" stroke-width="2.2" stroke-linejoin="round"/>
+            <ellipse cx="32" cy="43" rx="22" ry="15" fill="url(#duckGrad)" stroke="#E08A00" stroke-width="2.4"/>
+            <path d="M30 39 Q42 35 48 43 Q40 49 30 43 Z" fill="#FFE066" stroke="#E08A00" stroke-width="1.9" stroke-linejoin="round"/>
+            <circle cx="26" cy="24" r="13.2" fill="url(#duckGrad)" stroke="#E08A00" stroke-width="2.4"/>
+            <path d="M13.6 23.6 Q5 24 5 27.6 Q5 31.2 13.8 30.8 Q11.2 27.6 13.6 23.6 Z" fill="#FF8A1F" stroke="#D96A00" stroke-width="1.9" stroke-linejoin="round"/>
+            <circle cx="23.2" cy="20.6" r="2.7" fill="#2a1b0c"/>
+            <circle cx="22.3" cy="19.7" r=".95" fill="#fff"/>
+            <circle cx="29.5" cy="27.2" r="2.2" fill="#FF9E7A" opacity=".6"/>
+            <ellipse cx="22" cy="14.6" rx="4.2" ry="2.1" fill="#fff" opacity=".5" transform="rotate(-24 22 14.6)"/>
+          </svg>
+        </div>
+      </div>
+
+      <footer class="hud bottom">
+        <div class="dock" data-ui role="toolbar" aria-label="빠른 버튼">
+          <button class="qbtn arrow" type="button" data-ui data-act="left" aria-label="왼쪽 보기">⬅</button>
+          <button class="qbtn arrow" type="button" data-ui data-act="right" aria-label="오른쪽 보기">➡</button>
+          <button class="qbtn arrow" type="button" data-ui data-act="up" aria-label="위쪽 보기">⬆</button>
+          <button class="qbtn arrow" type="button" data-ui data-act="down" aria-label="아래쪽 보기">⬇</button>
+          <button class="qbtn special" type="button" data-ui data-act="pet" aria-label="쓰다듬기">🥰 쓰담</button>
+          <button class="qbtn special" type="button" data-ui data-act="angry" aria-label="정색">😤 정색</button>
+          <button class="qbtn special hulk" type="button" data-ui data-act="hulk" aria-label="헐크 반전">💚 헐크</button>
+        </div>
+        <p class="hint">화면을 드래그해 보세요 · 5번 연타하면…?</p>
+      </footer>
+
+      <div class="loader" id="loader"><div class="paw">🐾</div><div>강아지 부르는 중…</div></div>
+      <div class="sr-only" id="live" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var stage = document.getElementById('stage');
+var world = document.getElementById('world');
+var fx = document.getElementById('fx');
+var duck = document.getElementById('duck');
+var live = document.getElementById('live');
+var soundBtn = document.getElementById('soundBtn');
+var vibBtn = document.getElementById('vibBtn');
+
+var STATES = ['center','left','right','up','down','happy','angry','hulk'];
+var LABEL = {center:'기본 순둥이', left:'왼쪽 보기', right:'오른쪽 보기', up:'위쪽 보기', down:'아래쪽 보기', happy:'헤헤 행복', angry:'정색', hulk:'헐크 반전!'};
+var DIRS = ['left','right','up','down'];
+var shotEls = {};
+var shotList = document.querySelectorAll('.shot');
+for (var i = 0; i < shotList.length; i++) shotEls[shotList[i].dataset.id] = shotList[i];
+
+/* ---- geometry ---- */
+var rect = stage.getBoundingClientRect();
+function refreshRect(){ rect = stage.getBoundingClientRect(); }
+window.addEventListener('resize', refreshRect);
+window.addEventListener('orientationchange', function(){ setTimeout(refreshRect, 200); });
+
+var IMG_W = 720, IMG_H = 1280;
+var DOG = { x0: 0.20, x1: 0.80, y0: 0.255, y1: 0.78 }; // dog head+body zone in source-image coords
+
+function localPoint(e){
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+function toImageNorm(px, py){
+  var s = Math.max(rect.width / IMG_W, rect.height / IMG_H); // object-fit: cover
+  var dw = IMG_W * s, dh = IMG_H * s;
+  var ox = (rect.width - dw) / 2, oy = (rect.height - dh) / 2;
+  return { x: (px - ox) / dw, y: (py - oy) / dh };
+}
+function inDogZone(px, py){
+  var n = toImageNorm(px, py);
+  return n.x >= DOG.x0 && n.x <= DOG.x1 && n.y >= DOG.y0 && n.y <= DOG.y1;
+}
+function dirFromPoint(px, py){
+  var cx = rect.width / 2, cy = rect.height / 2;
+  var dx = px - cx, dy = py - cy;
+  var dead = Math.min(rect.width, rect.height) * 0.10;
+  if (Math.sqrt(dx*dx + dy*dy) < dead) return 'center';
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+  return dy < 0 ? 'up' : 'down';
+}
+
+/* ---- state / timers ---- */
+var state = 'center';
+var pointerId = null;
+var soundOn = true, vibOn = true;
+var timers = { center: 0, hearts: 0, happyEnd: 0, angry: 0, hulk: 0, petHold: 0 };
+var taps = [];
+var down = { x:0, y:0, t:0, moved:0, inDog:false, lastX:0, lastY:0, rub:0, rev:0, lastSign:0 };
+var lastDuckX = 0;
+
+function clearTimer(name){
+  if (timers[name]) { clearTimeout(timers[name]); timers[name] = 0; }
+}
+function setState(next){
+  if (next === state) return false;
+  if (state === 'happy' && next !== 'happy') stopHearts();
+  state = next;
+  stage.dataset.state = next;
+  for (var i = 0; i < STATES.length; i++) {
+    var s = STATES[i];
+    shotEls[s].classList.toggle('on', s === next);
+    shotEls[s].classList.toggle('active', s === next);
+  }
+  if (live) live.textContent = LABEL[next] || '';
+  return true;
+}
+function scheduleCenter(ms){
+  clearTimer('center');
+  timers.center = setTimeout(function(){
+    timers.center = 0;
+    if (pointerId !== null) return;
+    if (state === 'hulk') return;
+    if (state !== 'center') setState('center');
+    hideDuck();
+  }, ms);
+}
+
+/* ---- sound (Web Audio, no files) ---- */
+var ac = null;
+function ensureAudio(){
+  if (!ac) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { try { ac = new AC(); } catch (err) { ac = null; } }
+  }
+  if (ac && ac.state === 'suspended') { try { ac.resume().catch(function(){}); } catch (err) {} }
+  return ac;
+}
+function envGain(ctx, t0, vol, dur, attack){
+  var g = ctx.createGain();
+  var a = attack || 0.005;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  g.connect(ctx.destination);
+  return g;
+}
+function tone(type, f0, f1, dur, vol, delay){
+  if (!soundOn) return;
+  var ctx = ensureAudio(); if (!ctx) return;
+  try {
+    var t0 = ctx.currentTime + (delay || 0);
+    var o = ctx.createOscillator();
+    var g = envGain(ctx, t0, vol, dur);
+    o.type = type;
+    o.frequency.setValueAtTime(Math.max(1, f0), t0);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+    o.connect(g);
+    o.start(t0);
+    o.stop(t0 + dur + 0.03);
+  } catch (err) {}
+}
+function noiseBurst(dur, vol, cutoff, delay, q){
+  if (!soundOn) return;
+  var ctx = ensureAudio(); if (!ctx) return;
+  try {
+    var t0 = ctx.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(cutoff, t0);
+    f.Q.value = q || 0.8;
+    var g = envGain(ctx, t0, vol, dur, 0.004);
+    src.connect(f); f.connect(g);
+    src.start(t0); src.stop(t0 + dur + 0.03);
+  } catch (err) {}
+}
+function playBlip(){ tone('triangle', 560, 920, 0.09, 0.14); tone('sine', 1120, 1760, 0.06, 0.05); }
+function playChime(){
+  var seq = [[784,0],[988,0.07],[1319,0.14],[1568,0.21]];
+  for (var i = 0; i < seq.length; i++) tone('sine', seq[i][0], seq[i][0], 0.28, 0.11, seq[i][1]);
+  tone('triangle', 1568, 2093, 0.22, 0.05, 0.21);
+}
+function playAngry(){ tone('sawtooth', 190, 92, 0.17, 0.2); tone('square', 120, 70, 0.15, 0.09, 0.02); }
+function playBoom(){
+  tone('sine', 130, 34, 0.65, 0.55);
+  tone('square', 70, 32, 0.5, 0.16);
+  noiseBurst(0.4, 0.42, 900);
+  noiseBurst(0.12, 0.28, 3200, 0, 0.5);
+  tone('triangle', 520, 110, 0.25, 0.12);
+}
+
+/* ---- vibration ---- */
+function vibrate(pattern){
+  if (!vibOn) return;
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (err) {}
+}
+
+/* ---- duck cursor ---- */
+function placeDuck(x, y){
+  duck.style.left = x + 'px';
+  duck.style.top = y + 'px';
+}
+function showDuck(x, y){
+  placeDuck(x, y);
+  duck.classList.add('on');
+  stage.dataset.duck = 'on';
+}
+function moveDuck(x, y){
+  var dx = x - lastDuckX;
+  if (Math.abs(dx) > 2) duck.classList.toggle('flip', dx > 0);
+  lastDuckX = x;
+  placeDuck(x, y);
+}
+function hideDuck(){
+  duck.classList.remove('on','down','flip','pop');
+  stage.dataset.duck = 'off';
+}
+function showDuckPop(x, y, dir){
+  duck.classList.remove('pop');
+  placeDuck(x, y);
+  duck.classList.toggle('flip', dir === 'right');
+  duck.classList.remove('down');
+  duck.classList.add('on');
+  // restart pop animation
+  void duck.offsetWidth;
+  duck.classList.add('pop');
+  stage.dataset.duck = 'on';
+  setTimeout(function(){ duck.classList.remove('pop'); }, 460);
+}
+
+/* ---- particles ---- */
+var HEART_CHARS = ['💖','💕','❤️','💗','💝','✨'];
+function spawnHeart(){
+  var el = document.createElement('span');
+  el.className = 'heart';
+  el.textContent = HEART_CHARS[Math.floor(Math.random() * HEART_CHARS.length)];
+  var left = 50 + (Math.random() * 34 - 17);
+  var top = 36 + (Math.random() * 10 - 5);
+  var dx = Math.round(Math.random() * 90 - 45);
+  el.style.left = left + '%';
+  el.style.top = top + '%';
+  el.style.fontSize = Math.round(18 + Math.random() * 16) + 'px';
+  el.style.setProperty('--dx', dx + 'px');
+  el.style.setProperty('--dx1', Math.round(dx * 0.35) + 'px');
+  el.style.setProperty('--r', Math.round(Math.random() * 40 - 20) + 'deg');
+  el.style.setProperty('--r2', Math.round(Math.random() * 60 - 30) + 'deg');
+  el.style.animationDuration = (1.0 + Math.random() * 0.45) + 's';
+  fx.appendChild(el);
+  el.addEventListener('animationend', function(){ el.remove(); }, { once: true });
+  setTimeout(function(){ if (el.parentNode) el.remove(); }, 2200);
+}
+function startHearts(){
+  stopHearts();
+  timers.hearts = setInterval(function(){
+    if (state !== 'happy') { stopHearts(); return; }
+    spawnHeart();
+  }, 170);
+}
+function stopHearts(){
+  if (timers.hearts) { clearInterval(timers.hearts); timers.hearts = 0; }
+}
+function spawnSparks(){
+  var cx = rect.width * 0.5, cy = rect.height * 0.46;
+  for (var i = 0; i < 14; i++) {
+    var el = document.createElement('span');
+    el.className = 'spark';
+    var ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+    var dist = 90 + Math.random() * 130;
+    el.style.left = cx + 'px';
+    el.style.top = cy + 'px';
+    el.style.setProperty('--tx', Math.round(Math.cos(ang) * dist) + 'px');
+    el.style.setProperty('--ty', Math.round(Math.sin(ang) * dist) + 'px');
+    el.style.animationDelay = (Math.random() * 0.06) + 's';
+    fx.appendChild(el);
+    (function(node){ setTimeout(function(){ if (node.parentNode) node.remove(); }, 1100); })(el);
+  }
+}
+
+/* ---- special reactions ---- */
+function triggerHappy(source){
+  if (state === 'hulk') return;
+  clearTimer('angry'); clearTimer('happyEnd'); clearTimer('center');
+  setState('happy');
+  playChime();
+  vibrate([15, 25, 15]);
+  for (var i = 0; i < 5; i++) (function(k){ setTimeout(function(){ if (state === 'happy') spawnHeart(); }, k * 70); })(i);
+  startHearts();
+  var wait = source === 'button' ? 2200 : 3000;
+  (function arm(){
+    timers.happyEnd = setTimeout(function endHappy(){
+      timers.happyEnd = 0;
+      if (state !== 'happy') return;
+      if (pointerId !== null) { arm(); return; }
+      stopHearts();
+      setState('center');
+      hideDuck();
+    }, wait);
+  })();
+  if (source === 'button') { scheduleCenter(2200); }
+}
+function triggerAngry(){
+  if (state === 'hulk') return;
+  clearTimer('center'); clearTimer('happyEnd');
+  stopHearts();
+  var was = state === 'angry';
+  setState('angry');
+  if (!was) { playAngry(); vibrate([35, 50, 35]); }
+  clearTimer('angry');
+  timers.angry = setTimeout(function(){
+    timers.angry = 0;
+    if (state === 'angry') {
+      if (pointerId === null) { setState('center'); hideDuck(); }
+      else scheduleCenter(700);
+    }
+  }, 1500);
+}
+function triggerHulk(){
+  if (state === 'hulk') return;
+  clearTimer('center'); clearTimer('happyEnd'); clearTimer('angry');
+  stopHearts();
+  taps = [];
+  setState('hulk');
+  playBoom();
+  vibrate([120, 40, 200]);
+  spawnSparks();
+  clearTimer('hulk');
+  timers.hulk = setTimeout(function(){
+    timers.hulk = 0;
+    if (state === 'hulk') { setState('center'); hideDuck(); }
+  }, 3500);
+}
+
+/* ---- direction ---- */
+function changeDirection(dir, fromMove){
+  if (state === 'hulk' || state === 'angry' || state === 'happy') return;
+  clearTimer('center');
+  if (setState(dir)) {
+    playBlip();
+    if (!fromMove) vibrate(8);
+  }
+}
+
+/* ---- taps (3 -> angry, 5 -> hulk) ---- */
+function registerTap(now){
+  taps.push(now);
+  taps = taps.filter(function(t){ return now - t <= 1400; });
+  if (taps.length >= 5) { taps = []; triggerHulk(); return; }
+  if (taps.length === 3) { triggerAngry(); return; }
+}
+
+/* ---- pointer interaction on stage ---- */
+function onPointerDown(e){
+  if (e.target && e.target.closest && e.target.closest('[data-ui]')) return;
+  if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
+  if (state === 'hulk') { e.preventDefault(); return; }
+  if (pointerId !== null) return;
+  e.preventDefault();
+  ensureAudio();
+  requestMotionPermissionOnce();
+  refreshRect();
+  pointerId = e.pointerId;
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  clearTimer('center'); clearTimer('angry'); clearTimer('happyEnd');
+  stopHearts();
+  if (state === 'happy' || state === 'angry') setState('center');
+
+  var p = localPoint(e);
+  var now = performance.now();
+  down.x = p.x; down.y = p.y; down.t = now; down.moved = 0;
+  down.lastX = p.x; down.lastY = p.y;
+  down.inDog = inDogZone(p.x, p.y);
+  down.rub = 0; down.rev = 0; down.lastSign = 0;
+  lastDuckX = p.x;
+  showDuck(p.x, p.y);
+  duck.classList.add('down');
+
+  clearTimer('petHold');
+  if (down.inDog) {
+    var pid = e.pointerId;
+    timers.petHold = setTimeout(function(){
+      timers.petHold = 0;
+      if (pointerId === pid && down.inDog && state !== 'hulk' && state !== 'angry' && state !== 'happy') {
+        triggerHappy('hold');
+      }
+    }, 350);
+  }
+
+  var d = dirFromPoint(p.x, p.y);
+  changeDirection(d, false);
+}
+
+function onPointerMove(e){
+  if (pointerId === null || e.pointerId !== pointerId) return;
+  e.preventDefault();
+  var p = localPoint(e);
+  var step = Math.sqrt((p.x - down.lastX) * (p.x - down.lastX) + (p.y - down.lastY) * (p.y - down.lastY));
+  down.moved += step;
+  moveDuck(p.x, p.y);
+
+  var dog = inDogZone(p.x, p.y);
+  if (!dog) {
+    down.inDog = false;
+    if (timers.petHold) { clearTimeout(timers.petHold); timers.petHold = 0; }
+  }
+  if (state !== 'hulk' && state !== 'happy' && state !== 'angry') {
+    var d = dirFromPoint(p.x, p.y);
+    if (state !== d) changeDirection(d, true);
+  }
+  if (dog && state !== 'hulk' && state !== 'happy' && state !== 'angry') {
+    var dx = p.x - down.lastX;
+    if (Math.abs(dx) >= 3) {
+      var sign = dx > 0 ? 1 : -1;
+      if (down.lastSign !== 0 && sign !== down.lastSign) down.rev++;
+      down.lastSign = sign;
+    }
+    down.rub += step;
+    // '문지르기'는 방향을 꺾는 왕복 동작이 있을 때만 (한 방향으로 곧게 지나가는 드래그는 방향 전환으로 처리)
+    if (down.rev >= 1 && down.rub >= 90) {
+      if (timers.petHold) { clearTimeout(timers.petHold); timers.petHold = 0; }
+      triggerHappy('rub');
+    }
+  }
+  down.lastX = p.x; down.lastY = p.y;
+}
+
+function endPointer(e, cancelled){
+  if (pointerId === null || e.pointerId !== pointerId) return;
+  try { stage.releasePointerCapture(e.pointerId); } catch (err) {}
+  var now = performance.now();
+  var dur = now - down.t;
+  pointerId = null;
+  if (timers.petHold) { clearTimeout(timers.petHold); timers.petHold = 0; }
+  hideDuck();
+  if (state === 'hulk') return;
+  if (state === 'happy') { stopHearts(); scheduleCenter(1200); return; }
+  if (state === 'angry') { scheduleCenter(1300); return; }
+
+  var isTap = !cancelled && down.moved < 14 && dur < 280;
+  if (isTap) {
+    registerTap(now);
+    if (state === 'angry' || state === 'hulk') return;
+  }
+  scheduleCenter(1200);
+}
+
+stage.addEventListener('pointerdown', onPointerDown);
+stage.addEventListener('pointermove', onPointerMove);
+stage.addEventListener('pointerup', function(e){ endPointer(e, false); });
+stage.addEventListener('pointercancel', function(e){ endPointer(e, true); });
+stage.addEventListener('lostpointercapture', function(e){
+  if (pointerId === e.pointerId) endPointer(e, true);
+});
+stage.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+stage.addEventListener('dragstart', function(e){ e.preventDefault(); });
+window.addEventListener('blur', function(){
+  if (pointerId !== null) { pointerId = null; hideDuck(); if (state !== 'hulk' && state !== 'center') scheduleCenter(600); }
+});
+
+/* ---- dock buttons & toggles ---- */
+function tapDirection(dir){
+  if (state === 'hulk') return;
+  clearTimer('center'); clearTimer('angry'); clearTimer('happyEnd');
+  stopHearts();
+  if (setState(dir)) { playBlip(); vibrate(8); }
+  var pts = { left: [0.22, 0.52], right: [0.78, 0.52], up: [0.5, 0.22], down: [0.5, 0.80] };
+  var xy = pts[dir];
+  showDuckPop(rect.width * xy[0], rect.height * xy[1], dir);
+  scheduleCenter(1200);
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+  soundBtn.setAttribute('aria-pressed', String(soundOn));
+  soundBtn.setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
+  if (soundOn) { ensureAudio(); playBlip(); }
+}
+function toggleVib(){
+  vibOn = !vibOn;
+  vibBtn.textContent = vibOn ? '📳' : '📴';
+  vibBtn.setAttribute('aria-pressed', String(vibOn));
+  vibBtn.setAttribute('aria-label', vibOn ? '진동 끄기' : '진동 켜기');
+  if (vibOn) vibrate(20);
+}
+var btns = document.querySelectorAll('[data-act]');
+for (var b = 0; b < btns.length; b++) {
+  (function(btn){
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      ensureAudio();
+      requestMotionPermissionOnce();
+      refreshRect();
+      var act = btn.dataset.act;
+      if (act === 'sound') { toggleSound(); return; }
+      if (act === 'vib') { toggleVib(); return; }
+      if (act === 'hulk') { triggerHulk(); return; }
+      if (act === 'pet') { triggerHappy('button'); return; }
+      if (act === 'angry') { triggerAngry(); return; }
+      if (DIRS.indexOf(act) !== -1) { tapDirection(act); return; }
+    });
+  })(btns[b]);
+}
+
+/* ---- device shake -> hulk ---- */
+var shakeHits = [];
+var motionBound = false;
+function onMotion(e){
+  var a = e.accelerationIncludingGravity || e.acceleration;
+  if (!a) return;
+  var mag = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0));
+  var base = e.accelerationIncludingGravity ? 9.81 : 0;
+  if (Math.abs(mag - base) < 16) return;
+  if (state === 'hulk') return;
+  var now = performance.now();
+  shakeHits = shakeHits.filter(function(t){ return now - t < 900; });
+  shakeHits.push(now);
+  if (shakeHits.length >= 2) { shakeHits = []; triggerHulk(); }
+}
+function enableMotion(){
+  if (motionBound) return;
+  motionBound = true;
+  try { window.addEventListener('devicemotion', onMotion); } catch (err) {}
+}
+// 데스크톱 일부 플랫폼에는 DeviceMotionEvent 자체가 없다. 있어도 리스너는 미리 달아 두고,
+// iOS처럼 사용자 제스처 뒤 권한이 필요한 경우에만 제스처 때 requestPermission()을 부른다.
+try { enableMotion(); } catch (err) {}
+var motionAsked = false;
+function requestMotionPermissionOnce(){
+  if (motionAsked) return;
+  motionAsked = true;
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      DeviceMotionEvent.requestPermission().then(function(r){ if (r === 'granted') enableMotion(); }).catch(function(){});
+    } else if (typeof DeviceMotionEvent !== 'undefined') {
+      enableMotion();
+    }
+  } catch (err) {}
+}
+
+/* ---- preload & decode all 8 shots, then reveal ---- */
+function markReady(){ document.documentElement.dataset.ready = '1'; }
+var imgs = Array.prototype.slice.call(shotList);
+var waits = imgs.map(function(img){
+  if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+  return new Promise(function(res){
+    img.addEventListener('load', res, { once: true });
+    img.addEventListener('error', res, { once: true });
+  });
+});
+Promise.all(waits)
+  .then(function(){
+    return Promise.all(imgs.map(function(img){
+      return img.decode ? img.decode().catch(function(){}) : Promise.resolve();
+    }));
+  })
+  .then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(markReady); }); })
+  .catch(function(){ markReady(); });
+setTimeout(markReady, 4000);
+
+/* init */
+setState('center');
+stage.dataset.state = 'center';
+shotEls.center.classList.add('on');
+})();
+</script>
+</body>
+</html>
